@@ -1,0 +1,11 @@
+Prompt 1:
+I want you to review the materials from Lab 8 and the personas (Jane and Mo) and help interpret how their behaviors, needs, and pain points might influence system behavior. Based on this, help brainstorm possible constraints and acceptance criteria that could apply to the Event Registration with Waitlist system.
+
+Purpose:
+Brainstorm possible persona-derived constraints and acceptance criteria before completing Form 1, while keeping the final constraint table student-written.
+
+Response Summary:
+The LLM suggested possible constraint areas such as deterministic ordering, explicit error handling, automatic waitlist promotion, and transparent system outcomes. These ideas helped clarify how persona attributes could translate into system constraints.
+
+Decision:
+The suggestions were used only for brainstorming and clarification.

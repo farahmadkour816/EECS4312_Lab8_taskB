@@ -1,61 +1,28 @@
-## Student Name: farah madkour ibrahim
-## Student ID: 219913219
-
-"""
-Task B: Event Registration with Waitlist (Stub)
-In this lab, you will design and implement an Event Registration with Waitlist system using an LLM assistant as your primary programming collaborator. 
-You are asked to implement a Python module that manages registration for a single event with a fixed capacity. 
-The system must:
-•	Accept a fixed capacity.
-•	Register users until capacity is reached.
-•	Place additional users into a FIFO waitlist.
-•	Automatically promote the earliest waitlisted user when a registered user cancels.
-•	Prevent duplicate registrations.
-•	Allow users to query their current status.
-
-The system must ensure that:
-•	The number of registered users never exceeds capacity.
-•	Waitlist ordering preserves FIFO behavior.
-•	Promotions occur deterministically under identical operation sequences.
-
-The module must preserve the following invariants:
-•	A user may not appear more than once in the system.
-•	A user may not simultaneously exist in multiple states.
-•	The system state must remain consistent after every operation.
-
-The system must correctly handle non-trivial scenarios such as:
-•	Multiple cancellations in sequence.
-•	Users attempting to re-register after canceling.
-•	Waitlisted users canceling before promotion.
-•	Capacity equal to zero.
-•	Simultaneous or rapid consecutive operations.
-•	Queries during state transitions.
-
-The output consists of the updated registration state and ordered lists of registered and waitlisted users after each operation.
-"""
-
 from dataclasses import dataclass
-from typing import List, Optional, Dict
+from typing import Dict, List, Optional
 
 
 class DuplicateRequest(Exception):
-    """Raised if a user tries to register but is already registered or waitlisted."""
+    """Raised when a user tries to register but already exists in the system."""
     pass
 
 
 class NotFound(Exception):
-    """Raised if a user cannot be found for cancellation (required by handout/tests)."""
+    """Raised when a cancellation is requested for a user not in the system."""
     pass
 
 
 @dataclass(frozen=True)
 class UserStatus:
     """
+    Represents the current state of a user in the system.
+
     state:
-      - "registered"
-      - "waitlisted"
-      - "none"
-    position: 1-based waitlist position if waitlisted; otherwise None
+        - "registered"
+        - "waitlisted"
+        - "none"
+    position:
+        1-based waitlist position if waitlisted; otherwise None
     """
     state: str
     position: Optional[int] = None
@@ -63,19 +30,24 @@ class UserStatus:
 
 class EventRegistration:
     """
-    Event Registration system with FIFO waitlist.
+    Manages registration for a single event with fixed capacity.
 
-    Key properties:
-      - Deterministic ordering (registration order preserved in lists)
-      - FIFO waitlist (first waitlisted is promoted first)
-      - No duplicate users across registered/waitlist
-      - Registered count never exceeds capacity
+    Deterministic behavior is required:
+    - FIFO waitlist ordering
+    - predictable promotion order
+    - consistent state under identical operation sequences
     """
 
     def __init__(self, capacity: int) -> None:
         """
+        Initialize the event registration system.
+
         Args:
-            capacity: maximum number of registered users (>= 0)
+            capacity: Maximum number of registered users. Must be >= 0.
+
+        Raises:
+            TypeError: If capacity is not an integer.
+            ValueError: If capacity is negative.
         """
         if not isinstance(capacity, int):
             raise TypeError("capacity must be an integer")
@@ -88,63 +60,91 @@ class EventRegistration:
 
     def register(self, user_id: str) -> UserStatus:
         """
-        Register a user:
-          - if capacity available -> registered
-          - else -> waitlisted (FIFO)
+        Register a user.
+
+        Behavior:
+        - If capacity is available, the user becomes registered.
+        - If capacity is full, the user is added to the end of the FIFO waitlist.
+        - If the user already exists in the system, raise DuplicateRequest.
+
+        Args:
+            user_id: Unique user identifier.
+
+        Returns:
+            UserStatus: "registered" or "waitlisted" with position.
 
         Raises:
-            DuplicateRequest if user already exists (registered or waitlisted)
+            DuplicateRequest: If the user is already registered or waitlisted.
+            TypeError: If user_id is not a string.
+            ValueError: If user_id is empty or whitespace.
         """
         self._validate_user_id(user_id)
 
-        # Duplicate prevention (system invariant)
         if user_id in self._registered or user_id in self._waitlist:
             raise DuplicateRequest(f"User '{user_id}' already exists in the system.")
 
-        # Capacity available -> registered
         if len(self._registered) < self._capacity:
             self._registered.append(user_id)
             return UserStatus("registered")
 
-        # Otherwise -> waitlisted (FIFO: append to end)
         self._waitlist.append(user_id)
         return UserStatus("waitlisted", len(self._waitlist))
 
     def cancel(self, user_id: str) -> None:
         """
-        Cancel a user:
-          - if registered -> remove and promote earliest waitlisted user (if any)
-          - if waitlisted -> remove from waitlist
-          - if not found -> raise NotFound (required by tests)
+        Cancel a user's registration or waitlist entry.
+
+        Behavior:
+        - If the user is registered, remove them.
+        - If capacity becomes available and the waitlist is non-empty,
+          promote the earliest waitlisted user.
+        - If the user is waitlisted, remove them and preserve the relative
+          order of the remaining waitlisted users.
+        - If the user does not exist, raise NotFound.
+
+        Args:
+            user_id: Unique user identifier.
+
+        Raises:
+            NotFound: If the user is not found in either list.
+            TypeError: If user_id is not a string.
+            ValueError: If user_id is empty or whitespace.
         """
         self._validate_user_id(user_id)
 
-        # Case 1: user is registered
         if user_id in self._registered:
             self._registered.remove(user_id)
 
-            # Promotion rule: only if there is capacity AND someone is waiting
-            # (If capacity == 0, registered stays empty forever, so this won't promote.)
-            if self._capacity > 0 and len(self._registered) < self._capacity and self._waitlist:
+            if (
+                self._capacity > 0
+                and len(self._registered) < self._capacity
+                and self._waitlist
+            ):
                 promoted = self._waitlist.pop(0)
                 self._registered.append(promoted)
-
             return
 
-        # Case 2: user is waitlisted
         if user_id in self._waitlist:
             self._waitlist.remove(user_id)
             return
 
-        # Case 3: user not found
         raise NotFound(f"User '{user_id}' not found for cancellation.")
 
     def status(self, user_id: str) -> UserStatus:
         """
-        Return status of a user:
-          - registered
-          - waitlisted with position (1-based)
-          - none
+        Return the current status of a user.
+
+        Args:
+            user_id: Unique user identifier.
+
+        Returns:
+            UserStatus("registered") if the user is registered.
+            UserStatus("waitlisted", position) if the user is waitlisted.
+            UserStatus("none") if the user is not in the system.
+
+        Raises:
+            TypeError: If user_id is not a string.
+            ValueError: If user_id is empty or whitespace.
         """
         self._validate_user_id(user_id)
 
@@ -152,15 +152,19 @@ class EventRegistration:
             return UserStatus("registered")
 
         if user_id in self._waitlist:
-            # 1-based position
-            pos = self._waitlist.index(user_id) + 1
-            return UserStatus("waitlisted", pos)
+            return UserStatus("waitlisted", self._waitlist.index(user_id) + 1)
 
         return UserStatus("none")
 
     def snapshot(self) -> Dict[str, List[str]]:
         """
-        Return a deterministic snapshot of internal state.
+        Return a deterministic snapshot of the internal state.
+
+        Returns:
+            dict containing:
+            - capacity
+            - registered list
+            - waitlist list
         """
         return {
             "capacity": self._capacity,
@@ -170,6 +174,13 @@ class EventRegistration:
 
     @staticmethod
     def _validate_user_id(user_id: str) -> None:
+        """
+        Validate the user identifier.
+
+        Raises:
+            TypeError: If user_id is not a string.
+            ValueError: If user_id is empty or whitespace.
+        """
         if not isinstance(user_id, str):
             raise TypeError("user_id must be a string")
         if user_id.strip() == "":

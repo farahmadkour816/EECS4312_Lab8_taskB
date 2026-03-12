@@ -1,0 +1,221 @@
+1. Problem Understanding
+System purpose
+
+The system manages registrations for a single event with limited capacity while ensuring predictable, deterministic, and transparent system behavior for all users.
+
+Inputs to the system
+
+Event Capacity
+
+Type: Integer
+
+Format: Non-negative whole number
+
+Description: Maximum number of users allowed in the registered list.
+
+User Identifier (user_id)
+
+Type: String
+
+Format: Unique non-empty string
+
+Description: Identifier of the user performing registration, cancellation, or status queries.
+
+System Operations
+
+register(user_id)
+
+cancel(user_id)
+
+status(user_id)
+
+snapshot()
+
+Outputs produced by the system
+
+UserStatus("registered")
+Returned when a user is successfully registered.
+
+UserStatus("waitlisted", position)
+Returned when a user is placed on the waitlist.
+
+UserStatus("none")
+Returned when the user does not exist in the system.
+
+Exceptions
+
+DuplicateRequest — raised when a duplicate registration attempt occurs
+
+NotFound — raised when cancelling a user that does not exist
+
+Snapshot Output
+
+List of registered users
+
+List of waitlisted users
+
+Primary goal of the system
+
+Ensure fair, deterministic, and transparent management of event registrations and waitlists while preventing inconsistent system behavior or silent failures.
+
+2. Assumptions
+
+A1: The event capacity is fixed during the execution of the system.
+
+A2: Each user is uniquely identified by a user_id.
+
+A3: Registration and cancellation requests are processed sequentially.
+
+A4: A user cannot exist simultaneously in both the registered list and the waitlist.
+
+A5: All system operations (register, cancel, status, snapshot) are invoked through a valid interface.
+
+A6: Identical sequences of system operations must produce identical system states.
+
+3. Functional Requirements
+
+FR1:
+The system shall register a user if the number of registered users is less than the event capacity.
+(Derived from Jane – reliable automation)
+
+FR2:
+The system shall place a user on the waitlist if the event capacity has been reached.
+(Derived from Jane – predictable system behavior)
+
+FR3:
+The system shall maintain a deterministic FIFO ordering of the waitlist so that users are promoted in the order they joined the waitlist.
+(Derived from Jane – predictable ordering)
+
+FR4:
+The system shall automatically promote the earliest waitlisted user when a registered user cancels and capacity becomes available.
+(Derived from Jane – automatic conflict handling)
+
+FR5:
+The system shall reject duplicate registration attempts from the same user and raise a DuplicateRequest exception.
+(Derived from Mo – explicit error handling)
+
+FR6:
+The system shall raise a NotFound exception when a cancellation request is issued for a user not present in the system.
+(Derived from Mo – avoid silent failure)
+
+FR7:
+The system shall return the status of a user indicating whether the user is registered, waitlisted with position, or not present in the system.
+(Derived from Mo – transparency of system behavior)
+
+FR8:
+The system shall remove a user from the waitlist when that user cancels and shall preserve the relative order of the remaining waitlisted users.
+(Derived from Mo – deterministic edge-case handling and Jane – predictable ordering)
+
+4. System Constraints
+
+C1:
+Derived from persona attribute: Jane – predictable ordering
+The system must maintain deterministic FIFO waitlist ordering.
+
+C2:
+Derived from persona attribute: Jane – automatic handling of conflicts
+The system must automatically promote the earliest waitlisted user when capacity becomes available.
+
+C3:
+Derived from persona attribute: Jane – frustration with inconsistent systems
+The system must behave consistently for identical sequences of operations.
+
+C4:
+Derived from persona attribute: Mo – deterministic system behavior
+The system must resolve waitlist placement and promotion deterministically.
+
+C5:
+Derived from persona attribute: Mo – explicit error handling
+The system must explicitly signal invalid operations such as duplicate registration and invalid cancellation.
+
+C6:
+Derived from persona attribute: Mo – need for clear outcomes
+The system must return explicit results for each operation (registered, waitlisted with position, or none).
+
+5. Acceptance Criteria
+
+AC1:
+Given an event with capacity 2 and users U1, U2, and U3 register in that order
+When U1 and U2 become registered and U3 registers afterward
+Then U3 shall be placed on the waitlist at position 1
+Linked Constraint ID(s): C1, C4
+
+AC2:
+Given an event with capacity 2 and users U1, U2, and U3
+When U1 cancels their registration
+Then U3 shall be promoted from the waitlist to the registered list
+Linked Constraint ID(s): C2
+
+AC3:
+Given a user already exists in the system
+When the same user attempts to register again
+Then the system shall raise a DuplicateRequest exception
+Linked Constraint ID(s): C5
+
+AC4:
+Given a user does not exist in the system
+When a cancellation request is issued for that user
+Then the system shall raise a NotFound exception
+Linked Constraint ID(s): C5
+
+AC5:
+Given two identical system instances
+When the same sequence of operations is executed on both systems
+Then both systems shall produce identical registered and waitlist states
+Linked Constraint ID(s): C3, C4
+
+AC6:
+Given a user is on the waitlist
+When the user requests their status
+Then the system shall return waitlisted and the correct waitlist position
+Linked Constraint ID(s): C6
+
+AC7:
+Given users U1 and U2 are registered and U3 and U4 are on the waitlist in that order
+When U3 cancels their waitlist entry
+Then U4 shall remain on the waitlist and move to position 1
+Linked Constraint ID(s): C1, C4, C6
+
+6. Edge Cases
+
+EC1:
+Description: Event capacity is set to 0
+Expected system behavior: All users must be placed on the waitlist and none can be registered.
+
+EC2:
+Description: A user attempts to register multiple times
+Expected system behavior: The system must raise a DuplicateRequest exception.
+
+EC3:
+Description: A cancellation request is issued for a user not present in the system
+Expected system behavior: The system must raise a NotFound exception.
+
+EC4:
+Description: A registered user cancels while users are waiting on the waitlist
+Expected system behavior: The earliest waitlisted user must be promoted.
+
+EC5:
+Description: Multiple users join the waitlist after capacity is reached
+Expected system behavior: Waitlist order must remain deterministic and FIFO.
+
+EC6:
+Description: A user cancels while on the waitlist
+Expected system behavior: The user must be removed from the waitlist, and the remaining waitlisted users must keep their relative FIFO order with updated positions.
+
+7. Traceability (FR → C → AC)
+
+FR1 → C3 → AC5
+FR2 → C1 → AC1
+FR3 → C1 → AC1
+FR4 → C2 → AC2
+FR5 → C5 → AC3
+FR6 → C5 → AC4
+FR7 → C6 → AC6
+FR8 → C1, C4, C6 → AC7
+
+Revision Notes:
+Revision Note 1
+Requirement updated: Added FR8, AC7, and EC6 to explicitly define cancellation behavior for a user already on the waitlist.
+Reason: During requirement review, the specification was found to be ambiguous about what should happen when a waitlisted user cancels and how the remaining waitlist positions should be updated.
+Action: Added an explicit functional requirement, acceptance criterion, and edge case defining deterministic removal of the waitlisted user while preserving FIFO order for the remaining users.
+Triggered by LLM feedback: Yes
